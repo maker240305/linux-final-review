@@ -181,6 +181,10 @@ html { scroll-padding-top: 4.6rem; }
 .quiz-number-group + .quiz-number-group { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--line); }
 .quiz-number-group h3 { display: flex; justify-content: space-between; gap: .45rem; font-size: .9rem; color: var(--green); margin-bottom: .48rem; }
 .quiz-number-group h3 span { flex-shrink: 0; font-size: .82rem; color: var(--muted); }
+.quiz-number-chapter + .quiz-number-chapter { margin-top: .72rem; }
+.quiz-number-chapter h4 { display: flex; justify-content: space-between; gap: .45rem; padding: .28rem 0; margin-bottom: .25rem; font-size: .8rem; color: var(--muted); }
+.quiz-number-chapter h4 span { flex-shrink: 0; font-size: .75rem; font-weight: 500; }
+
 .quiz-number-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .35rem; list-style: none; padding: 0; margin: 0; }
 [data-state="correct"] { --quiz-state-bg: #def3e7; --quiz-state-border: #63a986; --quiz-state-ink: #174a36; }
 :is([data-state="review"], [data-state="wrong"]) { --quiz-state-bg: #fff0ed; --quiz-state-border: #cd7b6c; --quiz-state-ink: #822a20; }
@@ -1633,6 +1637,12 @@ showFragment();
     ['written', '연습문제'],
     ['practical', '따라해보기·혼자해보기'],
   ];
+  const chapters = [
+    ['5', '5장 파일 접근 권한 관리'],
+    ['6', '6장 프로세스 관리'],
+    ['10', '10장 사용자·그룹 관리'],
+  ];
+  const practicalChapters = { photo5: '5', photo6: '6', account: '10', group: '10' };
   const stateLabels = { unanswered: '안 풂', correct: '맞음', review: '복습 필요', pending: '채점 대기', wrong: '오답' };
   const previous = byId('quiz-prev');
   const next = byId('quiz-next');
@@ -1645,10 +1655,12 @@ showFragment();
   const bank = [...document.querySelectorAll('#problems .qa')].map(card => {
     const section = card.closest('section.practice');
     const number = card.id.slice(section.id.length + 1);
-    const source = section.closest('.source-group').id === 'hwp' ? 'written' : 'practical';
+    const group = section.closest('.source-group').id;
+    const source = group === 'hwp' ? 'written' : 'practical';
+    const chapter = group === 'hwp' ? section.id.split('-')[1] : practicalChapters[group];
     const key = choiceKeys[section.id]?.[Number(number) - 1];
     return {
-      card, section, number, key, source,
+      card, section, number, key, source, chapter,
       heading: section.querySelector('h3').textContent,
       category: section.querySelector('.category').textContent,
     };
@@ -1709,6 +1721,32 @@ showFragment();
       : positions.find(index => index > session.position);
   }
 
+  function renderChapter(chapter, name, indexes) {
+    const section = make('section', '', 'quiz-number-chapter');
+    section.dataset.chapter = chapter;
+    const heading = make('h4', name);
+    heading.append(make('span', indexes.length + '문항'));
+    const list = make('ul', '', 'quiz-number-grid');
+    for (const index of indexes) {
+      const item = session.questions[index];
+      const state = numberState(item);
+      const button = makeButton(String(index + 1), () => {
+        session.position = index;
+        render(true);
+      });
+      button.className = 'quiz-number';
+      button.dataset.state = state;
+      button.dataset.position = index;
+      button.setAttribute('aria-label', (index + 1) + '번, ' + stateLabels[state]);
+      if (index === session.position) button.setAttribute('aria-current', 'step');
+      const cell = make('li');
+      cell.append(button);
+      list.append(cell);
+    }
+    section.append(heading, list);
+    return section;
+  }
+
   function renderNavigator() {
     const positions = visiblePositions();
     numberList.replaceChildren();
@@ -1719,24 +1757,11 @@ showFragment();
       group.dataset.range = source;
       const heading = make('h3', title);
       heading.append(make('span', indexes.length + '문항'));
-      const list = make('ul', '', 'quiz-number-grid');
-      for (const index of indexes) {
-        const item = session.questions[index];
-        const state = numberState(item);
-        const button = makeButton(String(index + 1), () => {
-          session.position = index;
-          render(true);
-        });
-        button.className = 'quiz-number';
-        button.dataset.state = state;
-        button.dataset.position = index;
-        button.setAttribute('aria-label', (index + 1) + '번, ' + stateLabels[state]);
-        if (index === session.position) button.setAttribute('aria-current', 'step');
-        const cell = make('li');
-        cell.append(button);
-        list.append(cell);
+      group.append(heading);
+      for (const [chapter, name] of chapters) {
+        const chapterIndexes = indexes.filter(index => session.questions[index].chapter === chapter);
+        if (chapterIndexes.length) group.append(renderChapter(chapter, name, chapterIndexes));
       }
-      group.append(heading, list);
       numberList.append(group);
     }
     if (!positions.length) numberList.append(make('p', '이 조건에 해당하는 문항이 없습니다.', 'quiz-meta'));
