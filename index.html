@@ -172,14 +172,15 @@ html { scroll-padding-top: 4.6rem; }
 .quiz-filters { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .27rem; margin-bottom: .65rem; }
 #practice .quiz-filters button { padding-inline: .22rem; white-space: nowrap; }
 .quiz-toc-controls label { display: block; margin-bottom: .2rem; }
-#quiz-chapter { width: 100%; }
+#quiz-range { width: 100%; }
 .quiz-legend { display: flex; flex-wrap: wrap; gap: .18rem .6rem; list-style: none; margin: .63rem 0 0; padding: 0; font-size: .74rem; color: var(--muted); }
 .quiz-legend li { display: flex; align-items: center; gap: .24rem; }
 .quiz-legend li::before { content: ''; border: 1px solid var(--quiz-state-border, #aab7af); background: var(--quiz-state-bg, #f1f4f1); border-radius: .18rem; width: .56rem; height: .56rem; }
 .quiz-legend li[data-state="current"]::before { border: 2px solid #265bb2; background: white; }
 #quiz-number-list { max-height: 31rem; overflow-y: auto; border-top: 1px solid var(--line); padding: .7rem .8rem .85rem; }
-.quiz-number-group + .quiz-number-group { margin-top: .9rem; }
-.quiz-number-group h3 { display: flex; justify-content: space-between; gap: .45rem; font-size: .87rem; color: var(--muted); margin-bottom: .42rem; }
+.quiz-number-group + .quiz-number-group { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--line); }
+.quiz-number-group h3 { display: flex; justify-content: space-between; gap: .45rem; font-size: .9rem; color: var(--green); margin-bottom: .48rem; }
+.quiz-number-group h3 span { flex-shrink: 0; font-size: .82rem; color: var(--muted); }
 .quiz-number-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .35rem; list-style: none; padding: 0; margin: 0; }
 [data-state="correct"] { --quiz-state-bg: #def3e7; --quiz-state-border: #63a986; --quiz-state-ink: #174a36; }
 :is([data-state="review"], [data-state="wrong"]) { --quiz-state-bg: #fff0ed; --quiz-state-border: #cd7b6c; --quiz-state-ink: #822a20; }
@@ -1548,12 +1549,11 @@ grep grpbook /etc/group</code></pre><div><p>교재 예제처럼 삭제 후 <code
       <button type="button" data-filter="review" aria-pressed="false">복습 필요</button>
       <button type="button" data-filter="unanswered" aria-pressed="false">안 푼 문제</button>
     </div>
-    <label for="quiz-chapter">장 선택</label>
-    <select id="quiz-chapter">
-      <option value="all">전체 장</option>
-      <option value="5">5장 파일 접근 권한</option>
-      <option value="6">6장 프로세스 관리</option>
-      <option value="10">10장 사용자와 그룹</option>
+    <label for="quiz-range">출제 범위</label>
+    <select id="quiz-range">
+      <option value="all">전체 범위</option>
+      <option value="written">연습문제</option>
+      <option value="practical">따라해보기·혼자해보기</option>
     </select>
     <ul class="quiz-legend" aria-label="문항 상태 표시">
       <li data-state="unanswered">안 풂</li>
@@ -1563,7 +1563,7 @@ grep grpbook /etc/group</code></pre><div><p>교재 예제처럼 삭제 후 <code
       <li data-state="current">현재</li>
     </ul>
   </div>
-  <nav id="quiz-number-list" aria-label="장별 문항 번호"></nav>
+  <nav id="quiz-number-list" aria-label="출제 범위별 문항 번호"></nav>
 </details>
 <div class="quiz-pane">
   <div class="quiz-navigation">
@@ -1625,14 +1625,13 @@ showFragment();
   const questionSlot = byId('quiz-question');
   const form = byId('quiz-form');
   const feedback = byId('quiz-feedback');
-  const chapter = byId('quiz-chapter');
+  const range = byId('quiz-range');
   const filters = byId('quiz-filters');
   const numberList = byId('quiz-number-list');
   const markButton = byId('quiz-mark');
-  const chapterTitles = [
-    ['5', '5장 파일 접근 권한 관리'],
-    ['6', '6장 프로세스 관리'],
-    ['10', '10장 사용자·그룹 관리'],
+  const rangeTitles = [
+    ['written', '연습문제'],
+    ['practical', '따라해보기·혼자해보기'],
   ];
   const stateLabels = { unanswered: '안 풂', correct: '맞음', review: '복습 필요', pending: '채점 대기', wrong: '오답' };
   const previous = byId('quiz-prev');
@@ -1646,17 +1645,16 @@ showFragment();
   const bank = [...document.querySelectorAll('#problems .qa')].map(card => {
     const section = card.closest('section.practice');
     const number = card.id.slice(section.id.length + 1);
-    const group = section.closest('.source-group').id;
-    const chapter = group === 'hwp' ? section.id.split('-')[1] : ({ photo5: '5', photo6: '6', account: '10', group: '10' })[group];
+    const source = section.closest('.source-group').id === 'hwp' ? 'written' : 'practical';
     const key = choiceKeys[section.id]?.[Number(number) - 1];
     return {
-      card, section, number, key, chapter,
+      card, section, number, key, source,
       heading: section.querySelector('h3').textContent,
       category: section.querySelector('.category').textContent,
     };
   });
-  const written = bank.filter(item => item.category === '연습문제');
-  const practical = bank.filter(item => item.category !== '연습문제');
+  const written = bank.filter(item => item.source === 'written');
+  const practical = bank.filter(item => item.source === 'practical');
   const newSession = questions => ({ questions, position: 0, attempts: new Map() });
   const full = newSession(bank);
   let session = full;
@@ -1692,9 +1690,13 @@ showFragment();
     return attempt.review === 'wrong' ? 'wrong' : 'pending';
   }
 
+  function inSelectedRange(item) {
+    return range.value === 'all' || range.value === item.source;
+  }
+
   function visiblePositions() {
     return session.questions.flatMap((item, index) => {
-      if (chapter.value !== 'all' && chapter.value !== item.chapter) return [];
+      if (!inSelectedRange(item)) return [];
       if (filter === 'review' && !reviewMarks.has(item.card.id)) return [];
       if (filter === 'unanswered' && session.attempts.get(item.card.id)?.submitted) return [];
       return [index];
@@ -1709,17 +1711,12 @@ showFragment();
 
   function renderNavigator() {
     const positions = visiblePositions();
-    const groups = new Map();
-    for (const index of positions) {
-      const item = session.questions[index];
-      if (!groups.has(item.chapter)) groups.set(item.chapter, []);
-      groups.get(item.chapter).push(index);
-    }
     numberList.replaceChildren();
-    for (const [chapterId, title] of chapterTitles) {
-      const indexes = groups.get(chapterId);
-      if (!indexes) continue;
+    for (const [source, title] of rangeTitles) {
+      const indexes = positions.filter(index => session.questions[index].source === source);
+      if (!indexes.length) continue;
       const group = make('section', '', 'quiz-number-group');
+      group.dataset.range = source;
       const heading = make('h3', title);
       heading.append(make('span', indexes.length + '문항'));
       const list = make('ul', '', 'quiz-number-grid');
@@ -1747,7 +1744,7 @@ showFragment();
     for (const button of filters.querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(button.dataset.filter === filter));
       if (button.dataset.filter === 'review') {
-        const marked = session.questions.filter(item => (chapter.value === 'all' || item.chapter === chapter.value) && reviewMarks.has(item.card.id)).length;
+        const marked = session.questions.filter(item => inSelectedRange(item) && reviewMarks.has(item.card.id)).length;
         button.textContent = '복습 필요 ' + marked;
       }
     }
@@ -1787,8 +1784,9 @@ showFragment();
     let count;
     do {
       count = 16 + Math.floor(Math.random() * 9);
-      questions = shuffle([...shuffle(written).slice(0, count), ...shuffle(practical).slice(0, 40 - count)]);
-      signature = questions.map(item => item.card.id).sort().join(',');
+      const selected = new Set([...shuffle(written).slice(0, count), ...shuffle(practical).slice(0, 40 - count)]);
+      questions = bank.filter(item => selected.has(item));
+      signature = questions.map(item => item.card.id).join(',');
     } while (signature === previousDraw);
     previousDraw = signature;
     showSession(newSession(questions), count);
@@ -1802,7 +1800,7 @@ showFragment();
       ? '전체 147문항 · 연습문제 72개 · 따라해보기·혼자해보기 75개'
       : '이번 회차 · 연습문제 ' + writtenCount + '개 · 따라해보기·혼자해보기 ' + (40 - writtenCount) + '개';
     filter = 'all';
-    chapter.value = 'all';
+    range.value = 'all';
     render(false);
   }
 
@@ -2011,7 +2009,7 @@ showFragment();
     filter = button.dataset.filter;
     changeFilter();
   });
-  chapter.addEventListener('change', changeFilter);
+  range.addEventListener('change', changeFilter);
   markButton.addEventListener('click', () => {
     const id = session.questions[session.position].card.id;
     markReview(id, !reviewMarks.has(id));
