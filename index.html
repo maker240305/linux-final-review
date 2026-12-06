@@ -132,6 +132,38 @@ html { scroll-padding-top: 4.6rem; }
   .command-card, .study-example { break-inside: avoid; }
 }
 
+#practice { padding-bottom: 2.5rem; }
+.quiz-controls, .quiz-navigation, .quiz-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; }
+.quiz-navigation { justify-content: space-between; margin: .85rem 0 .65rem; font-size: .91rem; }
+.quiz-navigation > label { display: flex; gap: .4rem; align-items: center; }
+.quiz-meta { margin-top: .55rem; color: var(--muted); font-size: .91rem; }
+#practice button, #practice select { border: 1px solid #b8cabb; border-radius: .38rem; padding: .46rem .7rem; color: var(--green); background: var(--surface); font: inherit; cursor: pointer; }
+#practice button:is([aria-pressed="true"], [type="submit"]) { color: #fff; background: var(--green); border-color: var(--green); }
+#practice button:disabled { color: var(--muted); opacity: .52; cursor: default; }
+#practice :is(button, select, textarea, input):focus-visible { outline: 2px solid #297951; outline-offset: 2px; }
+.quiz-card .question { padding-bottom: .7rem; }
+.quiz-card .question h4 { display: block; font-size: clamp(1.03rem, 2.4vw, 1.23rem); }
+.quiz-card .question h4:focus { outline: none; }
+.quiz-card .question-number, .quiz-card .sr-only { display: none; }
+.quiz-card .question-body { margin-left: 0; }
+.quiz-card .question-body > * + * { margin-top: .5rem; }
+.quiz-context { margin-top: .55rem; color: var(--muted); font-size: .89rem; }
+.quiz-context summary { cursor: pointer; }
+.quiz-context ol { margin: .3rem 0 0; padding-left: 1.3rem; }
+.quiz-card .quiz-meta { margin: 0 0 .45rem; }
+#quiz-form { padding: 0 1.1rem .95rem; }
+#quiz-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.quiz-option { display: flex; gap: .55rem; align-items: baseline; margin-bottom: .42rem; padding: .45rem .63rem; border: 1px solid var(--line); border-radius: .38rem; cursor: pointer; }
+.quiz-option:has(input:checked) { border-color: var(--green); background: var(--pale); }
+.quiz-option input { flex: none; accent-color: var(--green); }
+#quiz-input { display: block; width: 100%; min-height: 6rem; resize: vertical; box-sizing: border-box; margin-top: .3rem; padding: .6rem .7rem; color: var(--ink); background: var(--surface); border: 1px solid #b8cabb; border-radius: .35rem; font: .95rem/1.6 ui-monospace, Menlo, monospace; }
+.quiz-actions { margin-top: .65rem; }
+.quiz-result { padding: .75rem 1.1rem; background: var(--pale); border-top: 1px solid #deeadf; }
+.quiz-result .answer { display: block; padding: .55rem 0 0; border: 0; background: none; }
+.quiz-result strong { color: var(--green); }
+@media (max-width: 480px) {
+  #quiz-form, .quiz-result { padding-inline: .74rem; }
+}
 </style>
 </head>
 <body id="top">
@@ -147,6 +179,7 @@ html { scroll-padding-top: 4.6rem; }
   <div class="container">
     <a href="#problems" id="tab-problems" aria-current="page">문제</a>
     <a href="#commands" id="tab-commands">명령어 모음</a>
+    <a href="#practice" id="tab-practice">실전연습</a>
   </div>
 </nav>
 <main id="main" class="container">
@@ -1467,20 +1500,47 @@ groups han02</code></pre><div><p>두 계정이 필요한 2차 그룹에 속하�
 grep grpbook /etc/group</code></pre><div><p>교재 예제처럼 삭제 후 <code>/etc/group</code>에서 결과를 확인한다.</p><p class="question-ref"><a href="#group-solo-8">그룹 생성·수정·삭제하기, 멤버 등록·삭제하기, 암호 설정하기 8번</a></p></div></div></article></section>
 <p class="scroll-top"><a href="#commands">↑ 명령어 모음 처음으로</a></p>
 </section>
+<section id="practice" aria-labelledby="quiz-title" hidden>
+  <header class="study-head">
+    <h2 id="quiz-title">실전연습</h2>
+    <p>문제를 풀고 답을 확인하세요. 여러 명령이 필요한 문항은 한 줄에 하나씩 입력할 수 있습니다.</p>
+  </header>
+  <div class="quiz-controls" aria-label="출제 방식">
+    <button type="button" id="quiz-all" aria-pressed="true">전체 문제</button>
+    <button type="button" id="quiz-random" aria-pressed="false">랜덤연습 · 40문항</button>
+  </div>
+  <p id="quiz-mix" class="quiz-meta" role="status"></p>
+  <div class="quiz-navigation">
+    <span id="quiz-progress" aria-live="polite"></span>
+    <label>문항 이동 <select id="quiz-jump"></select></label>
+  </div>
+  <article class="qa quiz-card">
+    <div id="quiz-question" class="question"></div>
+    <form id="quiz-form"></form>
+    <div id="quiz-feedback" aria-live="polite"></div>
+  </article>
+  <div class="quiz-navigation quiz-footer">
+    <button type="button" id="quiz-prev">← 이전 문제</button>
+    <button type="button" id="quiz-next">다음 문제 →</button>
+  </div>
+</section>
 </main>
 <script>
 const panels = {
   problems: document.getElementById('problems'),
-  commands: document.getElementById('commands')
+  commands: document.getElementById('commands'),
+  practice: document.getElementById('practice')
 };
 const tabs = {
   problems: document.getElementById('tab-problems'),
-  commands: document.getElementById('tab-commands')
+  commands: document.getElementById('tab-commands'),
+  practice: document.getElementById('tab-practice')
 };
 
 function showFragment() {
   const fragment = location.hash.slice(1);
-  const view = fragment === 'commands' || fragment.startsWith('cmd-') ? 'commands' : 'problems';
+  const commandView = fragment === 'commands' || fragment.startsWith('cmd-');
+  const view = fragment === 'practice' ? 'practice' : commandView ? 'commands' : 'problems';
   for (const key of Object.keys(panels)) {
     const current = key === view;
     panels[key].hidden = !current;
@@ -1497,6 +1557,283 @@ function showFragment() {
 
 window.addEventListener('hashchange', showFragment);
 showFragment();
+</script>
+<script>
+(() => {
+  const byId = id => document.getElementById(id);
+  const quiz = byId('practice');
+  const allButton = byId('quiz-all');
+  const randomButton = byId('quiz-random');
+  const questionSlot = byId('quiz-question');
+  const form = byId('quiz-form');
+  const feedback = byId('quiz-feedback');
+  const jump = byId('quiz-jump');
+  const previous = byId('quiz-prev');
+  const next = byId('quiz-next');
+
+  const choiceKeys = {
+    'hwp-5': [[4], [2], [3], [2], [3], [4], [1]],
+    'hwp-6': [[4], [4], [1], [2], [4], [2], [4]],
+    'hwp-10': [[3], [4], [3], [2, 3], [4], [3], [3]],
+  };
+  const bank = [...document.querySelectorAll('#problems .qa')].map(card => {
+    const section = card.closest('section.practice');
+    const number = card.id.slice(section.id.length + 1);
+    const key = choiceKeys[section.id]?.[Number(number) - 1];
+    return {
+      card, section, number, key,
+      heading: section.querySelector('h3').textContent,
+      category: section.querySelector('.category').textContent,
+    };
+  });
+  const written = bank.filter(item => item.category === '연습문제');
+  const practical = bank.filter(item => item.category !== '연습문제');
+  const newSession = questions => ({ questions, position: 0, attempts: new Map() });
+  const full = newSession(bank);
+  let session = full;
+  let previousDraw = '';
+
+  function shuffle(items) {
+    const copy = [...items];
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function draw() {
+    let questions;
+    let signature;
+    let count;
+    do {
+      count = 16 + Math.floor(Math.random() * 9);
+      questions = shuffle([...shuffle(written).slice(0, count), ...shuffle(practical).slice(0, 40 - count)]);
+      signature = questions.map(item => item.card.id).sort().join(',');
+    } while (signature === previousDraw);
+    previousDraw = signature;
+    showSession(newSession(questions), count);
+  }
+
+  function showSession(selected, writtenCount) {
+    session = selected;
+    allButton.setAttribute('aria-pressed', String(session === full));
+    randomButton.setAttribute('aria-pressed', String(session !== full));
+    byId('quiz-mix').textContent = session === full
+      ? '전체 147문항 · 연습문제 72개 · 따라해보기·혼자해보기 75개'
+      : '이번 회차 · 연습문제 ' + writtenCount + '개 · 따라해보기·혼자해보기 ' + (40 - writtenCount) + '개';
+    jump.replaceChildren(...session.questions.map((item, i) => new Option((i + 1) + '번', i)));
+    render(false);
+  }
+
+  function make(tag, text, className) {
+    const element = document.createElement(tag);
+    if (text) element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  }
+
+  function makeButton(text, handler) {
+    const button = make('button', text);
+    button.type = 'button';
+    button.addEventListener('click', handler);
+    return button;
+  }
+
+  function stripHints(heading) {
+    for (const code of heading.querySelectorAll('code')) {
+      const left = code.previousSibling;
+      const right = code.nextSibling;
+      if (!left || !right || left.nodeType !== Node.TEXT_NODE || right.nodeType !== Node.TEXT_NODE) continue;
+      if (!left.data.endsWith('(') || !right.data.startsWith(')')) continue;
+      if (!/^[ugoa]+[+\-=][rwx]+(?:,[ugoa]+[+\-=][rwx]+)*$/.test(code.textContent)) continue;
+      left.data = left.data.slice(0, -1);
+      right.data = right.data.slice(1);
+      code.remove();
+    }
+  }
+
+  function renderPrompt(item) {
+    const original = item.card.querySelector('.question');
+    const prompt = original.cloneNode(true);
+    const title = prompt.querySelector('h4');
+    title.tabIndex = -1;
+    stripHints(title);
+    if (item.key) prompt.querySelector('.options').remove();
+    const meta = make('p', item.category + ' · ' + item.heading + ' · 원본 ' + item.number + '번', 'quiz-meta');
+    questionSlot.replaceChildren(meta, ...prompt.childNodes);
+    if (item.category === '연습문제') return;
+    const intro = item.section.querySelector('.intro');
+    const earlier = bank.filter(prev => prev.section === item.section && Number(prev.number) < Number(item.number));
+    if (!intro && !earlier.length) return;
+    const details = make('details', '', 'quiz-context');
+    details.append(make('summary', '실습 조건과 앞 단계 보기'));
+    if (intro) details.append(intro.cloneNode(true));
+    if (earlier.length) {
+      const list = make('ol');
+      for (const step of earlier) {
+        const heading = step.card.querySelector('h4').cloneNode(true);
+        heading.querySelector('.question-number').remove();
+        heading.querySelector('.sr-only').remove();
+        stripHints(heading);
+        list.append(make('li', heading.textContent.trim()));
+      }
+      details.append(list);
+    }
+    questionSlot.append(details);
+  }
+
+  function renderForm(item, attempt) {
+    const contents = make('div');
+    if (item.key) {
+      const fieldset = make('fieldset');
+      fieldset.append(make('legend', '보기 선택', 'sr-only'));
+      [...item.card.querySelectorAll('.options li')].forEach((choice, i) => {
+        const label = make('label', '', 'quiz-option');
+        const radio = make('input');
+        radio.type = 'radio';
+        radio.name = 'quiz-choice';
+        radio.value = String(i + 1);
+        radio.required = true;
+        radio.checked = attempt?.draft === radio.value;
+        radio.disabled = Boolean(attempt?.submitted);
+        label.append(radio, make('span', choice.textContent.trim()));
+        fieldset.append(label);
+      });
+      contents.append(fieldset);
+    } else {
+      const label = make('label', '답 입력');
+      label.htmlFor = 'quiz-input';
+      const textarea = make('textarea');
+      textarea.id = 'quiz-input';
+      textarea.name = 'quiz-written';
+      textarea.required = true;
+      textarea.spellcheck = false;
+      textarea.setAttribute('autocapitalize', 'off');
+      textarea.placeholder = '예: chmod g+r test.txt';
+      textarea.value = attempt?.draft || '';
+      textarea.readOnly = Boolean(attempt?.submitted);
+      contents.append(label, textarea);
+    }
+    const actions = make('div', '', 'quiz-actions');
+    if (attempt?.submitted) {
+      actions.append(makeButton('이 문항 다시 풀기', () => {
+        session.attempts.set(item.card.id, { draft: attempt.draft });
+        render(false);
+        form.querySelector('textarea, input')?.focus();
+      }));
+    } else {
+      const check = make('button', '정답 확인');
+      check.type = 'submit';
+      actions.append(check);
+    }
+    form.replaceChildren(contents, actions);
+  }
+
+  function normalizeCommand(value) {
+    return value.trim().split(/\r?\n/).map(line => line.trim()
+      .replace(/^\$\s+/, '').replace(/^sudo\s+/, '').replace(/[\t ]+/g, ' ')
+    ).filter(Boolean).join('\n');
+  }
+
+  function matchesCommand(item, draft) {
+    const sample = item.card.querySelector('.answer pre');
+    if (!sample) return false;
+    const expected = normalizeCommand(sample.textContent);
+    const entered = normalizeCommand(draft);
+    if (entered === expected) return true;
+    const [first, ...rest] = expected.split('\n');
+    return first.startsWith('chmod ') && rest.length === 1 && rest[0] === 'ls -l test.txt' && entered === first;
+  }
+
+  function renderFeedback(item, attempt) {
+    feedback.replaceChildren();
+    if (!attempt?.submitted) return;
+    const result = make('div', '', 'quiz-result');
+    const label = attempt.review === 'correct'
+      ? (item.key ? '정답입니다.' : '맞음으로 기록했습니다.')
+      : attempt.review === 'wrong'
+        ? (item.key ? '오답입니다.' : '복습할 문항으로 기록했습니다.')
+        : '입력한 답을 모범 답안과 비교해 채점하세요.';
+    const note = attempt.match ? ' 모범 답안의 명령 예시와 일치합니다.' : '';
+    const answer = item.card.querySelector('.answer').cloneNode(true);
+    answer.querySelector('.answer-label').remove();
+    result.append(make('strong', label + note), answer);
+    if (!item.key) {
+      const actions = make('div', '', 'quiz-actions');
+      for (const [value, title] of [['correct', '맞음'], ['wrong', '복습 필요']]) {
+        const button = makeButton(title, () => {
+          attempt.review = value;
+          renderFeedback(item, attempt);
+          updateProgress();
+          feedback.querySelector('[aria-pressed="true"]')?.focus();
+        });
+        button.setAttribute('aria-pressed', String(attempt.review === value));
+        actions.append(button);
+      }
+      result.append(actions);
+    }
+    feedback.append(result);
+  }
+
+  function updateProgress() {
+    const results = [...session.attempts.values()];
+    const submitted = results.filter(attempt => attempt.submitted).length;
+    const correct = results.filter(attempt => attempt.review === 'correct').length;
+    const review = results.filter(attempt => attempt.review === 'wrong').length;
+    const pending = submitted - correct - review;
+    byId('quiz-progress').textContent = (session.position + 1) + ' / ' + session.questions.length
+      + '번 · 제출 ' + submitted + ' · 맞음 ' + correct + ' · 복습 ' + review + (pending ? ' · 직접 채점 ' + pending : '');
+  }
+
+  function render(moveFocus) {
+    const item = session.questions[session.position];
+    const attempt = session.attempts.get(item.card.id);
+    jump.value = String(session.position);
+    previous.disabled = session.position === 0;
+    next.disabled = session.position === session.questions.length - 1;
+    renderPrompt(item);
+    renderForm(item, attempt);
+    renderFeedback(item, attempt);
+    updateProgress();
+    if (moveFocus) questionSlot.querySelector('h4').focus();
+  }
+
+  function saveDraft() {
+    const item = session.questions[session.position];
+    const attempt = session.attempts.get(item.card.id);
+    if (attempt?.submitted) return;
+    const data = new FormData(form);
+    const draft = data.get(item.key ? 'quiz-choice' : 'quiz-written') || '';
+    session.attempts.set(item.card.id, { draft });
+  }
+
+  form.addEventListener('input', saveDraft);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const item = session.questions[session.position];
+    const attempt = session.attempts.get(item.card.id);
+    if (!attempt?.draft.trim() || attempt.submitted) return;
+    attempt.submitted = true;
+    if (item.key) attempt.review = item.key.includes(Number(attempt.draft)) ? 'correct' : 'wrong';
+    else if (matchesCommand(item, attempt.draft)) {
+      attempt.match = true;
+      attempt.review = 'correct';
+    }
+    render(false);
+    feedback.setAttribute('tabindex', '-1');
+    feedback.focus({ preventScroll: true });
+  });
+  jump.addEventListener('change', () => {
+    session.position = Number(jump.value);
+    render(true);
+  });
+  previous.addEventListener('click', () => { session.position -= 1; render(true); });
+  next.addEventListener('click', () => { session.position += 1; render(true); });
+  allButton.addEventListener('click', () => showSession(full));
+  randomButton.addEventListener('click', draw);
+  showSession(full);
+})();
 </script>
 </body>
 </html>
