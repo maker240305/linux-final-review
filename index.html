@@ -164,6 +164,35 @@ html { scroll-padding-top: 4.6rem; }
 @media (max-width: 480px) {
   #quiz-form, .quiz-result { padding-inline: .74rem; }
 }
+.quiz-layout { display: grid; align-items: start; grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr); gap: 1rem; margin-top: .95rem; }
+.quiz-toc { min-width: 0; border: 1px solid var(--line); border-radius: .6rem; background: var(--surface); }
+.quiz-toc summary { padding: .68rem .85rem; cursor: pointer; color: var(--green); font-weight: 800; }
+#quiz-toc-count { margin-left: .4rem; font-size: .85rem; color: var(--muted); font-weight: 600; }
+.quiz-toc-controls { padding: 0 .8rem .62rem; font-size: .86rem; }
+.quiz-filters { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .27rem; margin-bottom: .65rem; }
+#practice .quiz-filters button { padding-inline: .22rem; white-space: nowrap; }
+.quiz-toc-controls label { display: block; margin-bottom: .2rem; }
+#quiz-chapter { width: 100%; }
+.quiz-legend { display: flex; flex-wrap: wrap; gap: .18rem .6rem; list-style: none; margin: .63rem 0 0; padding: 0; font-size: .74rem; color: var(--muted); }
+.quiz-legend li { display: flex; align-items: center; gap: .24rem; }
+.quiz-legend li::before { content: ''; border: 1px solid var(--quiz-state-border, #aab7af); background: var(--quiz-state-bg, #f1f4f1); border-radius: .18rem; width: .56rem; height: .56rem; }
+.quiz-legend li[data-state="current"]::before { border: 2px solid #265bb2; background: white; }
+#quiz-number-list { max-height: 31rem; overflow-y: auto; border-top: 1px solid var(--line); padding: .7rem .8rem .85rem; }
+.quiz-number-group + .quiz-number-group { margin-top: .9rem; }
+.quiz-number-group h3 { display: flex; justify-content: space-between; gap: .45rem; font-size: .87rem; color: var(--muted); margin-bottom: .42rem; }
+.quiz-number-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .35rem; list-style: none; padding: 0; margin: 0; }
+[data-state="correct"] { --quiz-state-bg: #def3e7; --quiz-state-border: #63a986; --quiz-state-ink: #174a36; }
+:is([data-state="review"], [data-state="wrong"]) { --quiz-state-bg: #fff0ed; --quiz-state-border: #cd7b6c; --quiz-state-ink: #822a20; }
+[data-state="pending"] { --quiz-state-bg: #fff3d4; --quiz-state-border: #b69744; --quiz-state-ink: #634a11; }
+#practice .quiz-number { background: var(--quiz-state-bg,#f4f7f4); border-color: var(--quiz-state-border,#c9d5cd); color: var(--quiz-state-ink,var(--ink)); min-height: 2.55rem; width: 100%; padding: .28rem .1rem; font-size: .9rem; font-variant-numeric: tabular-nums; }
+#practice .quiz-number[aria-current] { box-shadow: inset 0 0 0 2px #265bb2; border-color: #265bb2; font-weight: 800; }
+#practice .quiz-number:focus-visible { outline-offset: 1px; }
+.quiz-layout .quiz-navigation:first-child { margin-top: 0; }
+#practice #quiz-mark[aria-pressed="true"] { color: #822a20; background: #fff0ed; border-color: #cd7b6c; }
+@media (max-width: 820px) {
+  .quiz-layout { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  #quiz-number-list { max-height: 13.5rem; }
+}
 </style>
 </head>
 <body id="top">
@@ -1510,9 +1539,36 @@ grep grpbook /etc/group</code></pre><div><p>교재 예제처럼 삭제 후 <code
     <button type="button" id="quiz-random" aria-pressed="false">랜덤연습 · 40문항</button>
   </div>
   <p id="quiz-mix" class="quiz-meta" role="status"></p>
+  <div class="quiz-layout">
+<details class="quiz-toc" open>
+  <summary>문항 목차 <span id="quiz-toc-count"></span></summary>
+  <div class="quiz-toc-controls">
+    <div id="quiz-filters" class="quiz-filters" role="group" aria-label="문항 상태">
+      <button type="button" data-filter="all" aria-pressed="true">전체</button>
+      <button type="button" data-filter="review" aria-pressed="false">복습 필요</button>
+      <button type="button" data-filter="unanswered" aria-pressed="false">안 푼 문제</button>
+    </div>
+    <label for="quiz-chapter">장 선택</label>
+    <select id="quiz-chapter">
+      <option value="all">전체 장</option>
+      <option value="5">5장 파일 접근 권한</option>
+      <option value="6">6장 프로세스 관리</option>
+      <option value="10">10장 사용자와 그룹</option>
+    </select>
+    <ul class="quiz-legend" aria-label="문항 상태 표시">
+      <li data-state="unanswered">안 풂</li>
+      <li data-state="correct">맞음</li>
+      <li data-state="review">복습</li>
+      <li data-state="pending">채점 대기</li>
+      <li data-state="current">현재</li>
+    </ul>
+  </div>
+  <nav id="quiz-number-list" aria-label="장별 문항 번호"></nav>
+</details>
+<div class="quiz-pane">
   <div class="quiz-navigation">
     <span id="quiz-progress" aria-live="polite"></span>
-    <label>문항 이동 <select id="quiz-jump"></select></label>
+    <button type="button" id="quiz-mark" aria-pressed="false">복습 필요 표시</button>
   </div>
   <article class="qa quiz-card">
     <div id="quiz-question" class="question"></div>
@@ -1522,6 +1578,8 @@ grep grpbook /etc/group</code></pre><div><p>교재 예제처럼 삭제 후 <code
   <div class="quiz-navigation quiz-footer">
     <button type="button" id="quiz-prev">← 이전 문제</button>
     <button type="button" id="quiz-next">다음 문제 →</button>
+  </div>
+  </div>
   </div>
 </section>
 </main>
@@ -1567,7 +1625,16 @@ showFragment();
   const questionSlot = byId('quiz-question');
   const form = byId('quiz-form');
   const feedback = byId('quiz-feedback');
-  const jump = byId('quiz-jump');
+  const chapter = byId('quiz-chapter');
+  const filters = byId('quiz-filters');
+  const numberList = byId('quiz-number-list');
+  const markButton = byId('quiz-mark');
+  const chapterTitles = [
+    ['5', '5장 파일 접근 권한 관리'],
+    ['6', '6장 프로세스 관리'],
+    ['10', '10장 사용자·그룹 관리'],
+  ];
+  const stateLabels = { unanswered: '안 풂', correct: '맞음', review: '복습 필요', pending: '채점 대기', wrong: '오답' };
   const previous = byId('quiz-prev');
   const next = byId('quiz-next');
 
@@ -1579,9 +1646,11 @@ showFragment();
   const bank = [...document.querySelectorAll('#problems .qa')].map(card => {
     const section = card.closest('section.practice');
     const number = card.id.slice(section.id.length + 1);
+    const group = section.closest('.source-group').id;
+    const chapter = group === 'hwp' ? section.id.split('-')[1] : ({ photo5: '5', photo6: '6', account: '10', group: '10' })[group];
     const key = choiceKeys[section.id]?.[Number(number) - 1];
     return {
-      card, section, number, key,
+      card, section, number, key, chapter,
       heading: section.querySelector('h3').textContent,
       category: section.querySelector('.category').textContent,
     };
@@ -1592,6 +1661,116 @@ showFragment();
   const full = newSession(bank);
   let session = full;
   let previousDraw = '';
+  let filter = 'all';
+  const validIds = new Set(bank.map(item => item.card.id));
+  const reviewMarks = loadReview();
+
+  function loadReview() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('linux-practice-review-v1') || '[]');
+      return new Set(Array.isArray(saved) ? saved.filter(id => validIds.has(id)) : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function markReview(id, marked) {
+    if (marked) reviewMarks.add(id);
+    else reviewMarks.delete(id);
+    try {
+      localStorage.setItem('linux-practice-review-v1', JSON.stringify([...reviewMarks]));
+    } catch {
+      // Keep changes available for the current page when storage is disabled.
+    }
+  }
+
+  function numberState(item) {
+    if (reviewMarks.has(item.card.id)) return 'review';
+    const attempt = session.attempts.get(item.card.id);
+    if (!attempt?.submitted) return 'unanswered';
+    if (attempt.review === 'correct') return 'correct';
+    return attempt.review === 'wrong' ? 'wrong' : 'pending';
+  }
+
+  function visiblePositions() {
+    return session.questions.flatMap((item, index) => {
+      if (chapter.value !== 'all' && chapter.value !== item.chapter) return [];
+      if (filter === 'review' && !reviewMarks.has(item.card.id)) return [];
+      if (filter === 'unanswered' && session.attempts.get(item.card.id)?.submitted) return [];
+      return [index];
+    });
+  }
+
+  function adjacent(positions, direction) {
+    return direction < 0
+      ? positions.findLast(index => index < session.position)
+      : positions.find(index => index > session.position);
+  }
+
+  function renderNavigator() {
+    const positions = visiblePositions();
+    const groups = new Map();
+    for (const index of positions) {
+      const item = session.questions[index];
+      if (!groups.has(item.chapter)) groups.set(item.chapter, []);
+      groups.get(item.chapter).push(index);
+    }
+    numberList.replaceChildren();
+    for (const [chapterId, title] of chapterTitles) {
+      const indexes = groups.get(chapterId);
+      if (!indexes) continue;
+      const group = make('section', '', 'quiz-number-group');
+      const heading = make('h3', title);
+      heading.append(make('span', indexes.length + '문항'));
+      const list = make('ul', '', 'quiz-number-grid');
+      for (const index of indexes) {
+        const item = session.questions[index];
+        const state = numberState(item);
+        const button = makeButton(String(index + 1), () => {
+          session.position = index;
+          render(true);
+        });
+        button.className = 'quiz-number';
+        button.dataset.state = state;
+        button.dataset.position = index;
+        button.setAttribute('aria-label', (index + 1) + '번, ' + stateLabels[state]);
+        if (index === session.position) button.setAttribute('aria-current', 'step');
+        const cell = make('li');
+        cell.append(button);
+        list.append(cell);
+      }
+      group.append(heading, list);
+      numberList.append(group);
+    }
+    if (!positions.length) numberList.append(make('p', '이 조건에 해당하는 문항이 없습니다.', 'quiz-meta'));
+    byId('quiz-toc-count').textContent = positions.length + ' / ' + session.questions.length;
+    for (const button of filters.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button.dataset.filter === filter));
+      if (button.dataset.filter === 'review') {
+        const marked = session.questions.filter(item => (chapter.value === 'all' || item.chapter === chapter.value) && reviewMarks.has(item.card.id)).length;
+        button.textContent = '복습 필요 ' + marked;
+      }
+    }
+    const marked = reviewMarks.has(session.questions[session.position].card.id);
+    markButton.setAttribute('aria-pressed', String(marked));
+    markButton.textContent = marked ? '✓ 복습 필요' : '복습 필요 표시';
+    previous.disabled = adjacent(positions, -1) === undefined;
+    next.disabled = adjacent(positions, 1) === undefined;
+  }
+
+  function changeFilter() {
+    const positions = visiblePositions();
+    if (positions.length && !positions.includes(session.position)) session.position = positions[0];
+    render(false);
+  }
+
+  function move(direction) {
+    const index = adjacent(visiblePositions(), direction);
+    if (index === undefined) return;
+    session.position = index;
+    render(true);
+  }
+
 
   function shuffle(items) {
     const copy = [...items];
@@ -1622,7 +1801,8 @@ showFragment();
     byId('quiz-mix').textContent = session === full
       ? '전체 147문항 · 연습문제 72개 · 따라해보기·혼자해보기 75개'
       : '이번 회차 · 연습문제 ' + writtenCount + '개 · 따라해보기·혼자해보기 ' + (40 - writtenCount) + '개';
-    jump.replaceChildren(...session.questions.map((item, i) => new Option((i + 1) + '번', i)));
+    filter = 'all';
+    chapter.value = 'all';
     render(false);
   }
 
@@ -1764,8 +1944,10 @@ showFragment();
       for (const [value, title] of [['correct', '맞음'], ['wrong', '복습 필요']]) {
         const button = makeButton(title, () => {
           attempt.review = value;
+          markReview(item.card.id, value === 'wrong');
           renderFeedback(item, attempt);
           updateProgress();
+          renderNavigator();
           feedback.querySelector('[aria-pressed="true"]')?.focus();
         });
         button.setAttribute('aria-pressed', String(attempt.review === value));
@@ -1780,8 +1962,8 @@ showFragment();
     const results = [...session.attempts.values()];
     const submitted = results.filter(attempt => attempt.submitted).length;
     const correct = results.filter(attempt => attempt.review === 'correct').length;
-    const review = results.filter(attempt => attempt.review === 'wrong').length;
-    const pending = submitted - correct - review;
+    const review = session.questions.filter(item => reviewMarks.has(item.card.id)).length;
+    const pending = results.filter(attempt => attempt.submitted && !attempt.review).length;
     byId('quiz-progress').textContent = (session.position + 1) + ' / ' + session.questions.length
       + '번 · 제출 ' + submitted + ' · 맞음 ' + correct + ' · 복습 ' + review + (pending ? ' · 직접 채점 ' + pending : '');
   }
@@ -1789,9 +1971,7 @@ showFragment();
   function render(moveFocus) {
     const item = session.questions[session.position];
     const attempt = session.attempts.get(item.card.id);
-    jump.value = String(session.position);
-    previous.disabled = session.position === 0;
-    next.disabled = session.position === session.questions.length - 1;
+    renderNavigator();
     renderPrompt(item);
     renderForm(item, attempt);
     renderFeedback(item, attempt);
@@ -1820,16 +2000,26 @@ showFragment();
       attempt.match = true;
       attempt.review = 'correct';
     }
+    if (attempt.review) markReview(item.card.id, attempt.review === 'wrong');
     render(false);
     feedback.setAttribute('tabindex', '-1');
     feedback.focus({ preventScroll: true });
   });
-  jump.addEventListener('change', () => {
-    session.position = Number(jump.value);
-    render(true);
+  filters.addEventListener('click', event => {
+    const button = event.target.closest('button[data-filter]');
+    if (!button) return;
+    filter = button.dataset.filter;
+    changeFilter();
   });
-  previous.addEventListener('click', () => { session.position -= 1; render(true); });
-  next.addEventListener('click', () => { session.position += 1; render(true); });
+  chapter.addEventListener('change', changeFilter);
+  markButton.addEventListener('click', () => {
+    const id = session.questions[session.position].card.id;
+    markReview(id, !reviewMarks.has(id));
+    updateProgress();
+    renderNavigator();
+  });
+  previous.addEventListener('click', () => move(-1));
+  next.addEventListener('click', () => move(1));
   allButton.addEventListener('click', () => showSession(full));
   randomButton.addEventListener('click', draw);
   showSession(full);
